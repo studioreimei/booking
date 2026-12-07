@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Studio REIMEI 動作確認</title>
+<style>
+  body { font-family: -apple-system, "Hiragino Sans", sans-serif; margin: 0; padding: 24px 20px; background: #fafaf8; color: #222; }
+  h1 { font-size: 18px; margin: 0 0 16px; }
+  ol { padding-left: 20px; margin: 0; }
+  li { margin: 10px 0; line-height: 1.5; }
+  .ok { color: #1a7f37; } .ng { color: #c62828; } .wait { color: #888; }
+  .box { margin-top: 20px; padding: 14px; background: #fff; border: 1px solid #e3e1dc; border-radius: 10px; font-size: 14px; }
+  .done { font-size: 15px; font-weight: bold; }
+  small { color: #666; word-break: break-all; }
+</style>
+</head>
+<body>
+<h1>予約フォーム 動作確認（テスト）</h1>
+<ol id="steps"></ol>
+<div class="box" id="result">確認中…</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js" charset="utf-8"></script>
+<script>
+  var LIFF_ID = '2013045849-xLFxqIZh';
+  var GAS_URL = 'https://script.google.com/macros/s/AKfycbxrG4bXcbepDD6na9l1sMVoxGG6meliyeGSq7Mwc96RK616-TlGOiApehHrNW1nUHe6Bw/exec';
+
+  var stepsEl = document.getElementById('steps');
+  var resultEl = document.getElementById('result');
+  function step(label, state, note) {
+    var li = document.createElement('li');
+    li.className = state;
+    li.innerHTML = (state === 'ok' ? '✅ ' : state === 'ng' ? '❌ ' : '⏳ ') + label +
+      (note ? '<br><small>' + note + '</small>' : '');
+    stepsEl.appendChild(li);
+  }
+  function finish(ok, html) {
+    resultEl.innerHTML = '<div class="done ' + (ok ? 'ok' : 'ng') + '">' + html + '</div>';
+  }
+
+  (async function () {
+    try {
+      await liff.init({ liffId: LIFF_ID });
+      step('LIFFの起動', 'ok', 'LINE内ブラウザ: ' + (liff.isInClient() ? 'はい' : 'いいえ') + ' / OS: ' + liff.getOS());
+    } catch (e) {
+      step('LIFFの起動', 'ng', String(e && e.message || e));
+      return finish(false, 'LIFFが起動できませんでした。');
+    }
+
+    if (!liff.isLoggedIn()) {
+      step('LINEログイン', 'wait', 'ログイン画面へ移動します');
+      liff.login({ redirectUri: location.href });
+      return;
+    }
+    step('LINEログイン', 'ok');
+
+    var idToken = liff.getIDToken();
+    if (!idToken) {
+      step('ID tokenの取得', 'ng', 'openidスコープを確認');
+      return finish(false, 'ID tokenが取れませんでした。');
+    }
+    step('ID tokenの取得', 'ok');
+
+    var res;
+    try {
+      var r = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // プリフライトを避ける
+        body: JSON.stringify({ kind: 'ping', idToken: idToken, inClient: liff.isInClient(), os: liff.getOS() })
+      });
+      res = await r.json();
+      step('GASへの送信と応答の読み取り', 'ok');
+    } catch (e) {
+      step('GASへの送信と応答の読み取り', 'ng', String(e && e.message || e));
+      return finish(false, 'サーバーとの通信に失敗しました。');
+    }
+
+    if (!res.ok) {
+      step('サーバー側のID token検証', 'ng', 'code: ' + res.code);
+      return finish(false, 'サーバー側の確認に失敗しました（' + res.code + '）。');
+    }
+    step('サーバー側のID token検証', 'ok', 'LINE名: ' + res.name + ' / userId末尾: ' + res.userIdTail + ' / ' + res.serverTime);
+
+    finish(true, 'すべて成功しました。<br><br>本番ではここに<br>「予約希望を受け付けました。スタッフが内容を確認後、LINEにてご連絡いたします。確定のご連絡をもって予約完了となります。」<br>と表示されます。');
+  })();
+</script>
+</body>
+</html>
