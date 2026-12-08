@@ -39,6 +39,7 @@
   .done h2 { font-size:18px; margin:0 0 10px; }
   .done p { margin:0 0 14px; }
   .rid { font-size:22px; font-weight:700; letter-spacing:.04em; }
+  .notyet { color:var(--ng); font-weight:700; font-size:16px; border:2px solid var(--ng); border-radius:10px; padding:8px 12px; background:#fdf1f0; }
   dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin:0; font-size:15px; }
   dt { color:var(--sub); }
   dd { margin:0; word-break:break-word; }
@@ -115,6 +116,7 @@
   <section id="doneView" class="hidden done">
     <div class="card">
       <h2>予約希望を受け付けました</h2>
+      <p class="notyet">まだ予約は確定していません</p>
       <p>スタッフが内容を確認後、LINEにてご連絡いたします。確定のご連絡をもって予約完了となります。</p>
       <p>受付番号<br><span class="rid" id="rid"></span></p>
       <dl id="summary"></dl>
