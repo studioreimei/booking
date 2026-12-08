@@ -34,6 +34,8 @@
   .errors { border:1px solid #f0c9c5; background:#fdf1f0; color:var(--ng); border-radius:12px; padding:12px 14px; margin-bottom:14px; font-size:14px; }
   .errors ul { margin:0; padding-left:18px; }
   .hidden { display:none !important; }
+  .policylink { text-align:center; font-size:14px; margin:4px 0 14px; }
+  .policylink a { color:var(--sub); }
   .done h2 { font-size:18px; margin:0 0 10px; }
   .done p { margin:0 0 14px; }
   .rid { font-size:22px; font-weight:700; letter-spacing:.04em; }
@@ -104,6 +106,8 @@
         <textarea id="note" maxlength="500" placeholder="ご質問・ご要望がございましたらご記入ください。"></textarea>
       </div>
     </div>
+
+    <p class="policylink"><a id="policyLink" href="https://studioreimei.com/reserve.html#cancellation" target="_blank" rel="noopener">キャンセル規定はこちら</a></p>
 
     <button id="submit" disabled>予約希望を送信する</button>
   </section>
@@ -286,6 +290,10 @@
     document.querySelectorAll('input[name="people"], input[name="studio"]').forEach(function (el) { el.addEventListener('change', refresh); });
     $('submit').addEventListener('click', submit);
     $('again').addEventListener('click', again);
+    // キャンセル規定はLINE内の別画面で開く（入力中のフォームは消えない）
+    $('policyLink').addEventListener('click', function (ev) {
+      if (liff.isInClient()) { ev.preventDefault(); liff.openWindow({ url: this.href, external: false }); }
+    });
     $('close').addEventListener('click', function () { if (liff.isInClient()) liff.closeWindow(); else window.close(); });
     setRadio('type', 'personal'); setRadio('people', '1');
     onType();
