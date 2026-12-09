@@ -65,6 +65,7 @@
           <label><input type="radio" name="type" value="band"><span>バンド練習</span></label>
           <label><input type="radio" name="type" value="rental"><span>10H貸切</span></label>
         </div>
+        <div class="hint">レコーディング・イベントでのご利用は、LINEチャットよりお問い合わせください。</div>
       </div>
       <div class="field">
         <label class="f" for="date">利用日<span class="req">必須</span></label>
@@ -97,10 +98,6 @@
           <label id="studioAny"><input type="radio" name="studio" value="any"><span>どちらでも</span></label>
           <label id="studioAB" class="hidden"><input type="radio" name="studio" value="AB"><span>A+B</span></label>
         </div>
-      </div>
-      <div class="field hidden" id="purposeField">
-        <label class="f" for="purpose">ご利用内容<span class="req">必須</span></label>
-        <input type="text" id="purpose" maxlength="100" placeholder="例：バンド練習、撮影、イベント">
       </div>
     </div>
 
@@ -221,7 +218,6 @@
     $('studioAny').classList.toggle('hidden', rental);
     $('studioAB').classList.toggle('hidden', !rental);
     if ((rental && val('studio') === 'any') || (!rental && val('studio') === 'AB')) document.querySelectorAll('input[name="studio"]').forEach(function (el) { el.checked = false; });
-    $('purposeField').classList.toggle('hidden', !rental);
     $('rentalHint').classList.toggle('hidden', !rental);
     $('nameLabel').firstChild.nodeValue = band ? 'バンド名' : rental ? 'お名前・団体名' : 'お名前';
     buildStart();
@@ -233,7 +229,6 @@
     if (!t || !$('date').value || !$('start').value || !$('hours').value) return false;
     if (t === 'personal' && !val('people')) return false;
     if ((t === 'band' || t === 'rental') && !val('studio')) return false;
-    if (t === 'rental' && !$('purpose').value.trim()) return false;
     if (!$('name').value.trim()) return false;
     return true;
   }
@@ -256,7 +251,6 @@
       kind: 'submit', idToken: liff.getIDToken(), submissionId: submissionId,
       type: t, date: $('date').value, start: $('start').value, hours: Number($('hours').value),
       people: t === 'personal' ? Number(val('people')) : null, studio: t === 'band' || t === 'rental' ? val('studio') : null,
-      purpose: t === 'rental' ? $('purpose').value.trim() : '',
       name: $('name').value.trim(), note: $('note').value.trim(), memberNo: $('memberNo').value.trim()
     };
     try {
@@ -328,7 +322,7 @@
     document.querySelectorAll('input[name="type"]').forEach(function (el) { el.addEventListener('change', onType); });
     $('start').addEventListener('change', function () { buildHours(); refresh(); });
     $('hours').addEventListener('change', function () { showEnd(); refresh(); });
-    ['date', 'name', 'note', 'purpose'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); });
+    ['date', 'name', 'note'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); });
     document.querySelectorAll('input[name="people"], input[name="studio"]').forEach(function (el) { el.addEventListener('change', refresh); });
     $('submit').addEventListener('click', submit);
     $('again').addEventListener('click', again);
