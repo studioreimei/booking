@@ -63,6 +63,7 @@
         <div class="seg">
           <label><input type="radio" name="type" value="personal"><span>個人練習</span></label>
           <label><input type="radio" name="type" value="band"><span>バンド練習</span></label>
+          <label><input type="radio" name="type" value="rental"><span>10H貸切</span></label>
         </div>
       </div>
       <div class="field">
@@ -78,6 +79,7 @@
         <label class="f" for="hours">利用時間<span class="req">必須</span></label>
         <select id="hours"></select>
         <div id="endtime" class="endtime"></div>
+        <div class="hint hidden" id="rentalHint">10H貸切は連続10時間のご利用です。</div>
       </div>
       <div class="field" id="peopleField">
         <label class="f">人数<span class="req">必須</span></label>
@@ -92,8 +94,13 @@
         <div class="seg">
           <label><input type="radio" name="studio" value="A"><span>Aスタ</span></label>
           <label><input type="radio" name="studio" value="B"><span>Bスタ</span></label>
-          <label><input type="radio" name="studio" value="any"><span>どちらでも</span></label>
+          <label id="studioAny"><input type="radio" name="studio" value="any"><span>どちらでも</span></label>
+          <label id="studioAB" class="hidden"><input type="radio" name="studio" value="AB"><span>A+B</span></label>
         </div>
+      </div>
+      <div class="field hidden" id="purposeField">
+        <label class="f" for="purpose">ご利用内容<span class="req">必須</span></label>
+        <input type="text" id="purpose" maxlength="100" placeholder="例：バンド練習、撮影、イベント">
       </div>
     </div>
 
@@ -101,6 +108,11 @@
       <div class="field">
         <label class="f" for="name" id="nameLabel">お名前<span class="req">必須</span></label>
         <input type="text" id="name" maxlength="50" autocomplete="name">
+      </div>
+      <div class="field">
+        <label class="f" for="memberNo">会員番号（4桁）</label>
+        <input type="text" id="memberNo" inputmode="numeric" maxlength="4" placeholder="わかる方のみ" autocomplete="off">
+        <div class="hint" id="memberHint">一度入力すると、次からは自動で入ります。</div>
       </div>
       <div class="field">
         <label class="f" for="note">備考</label>
@@ -120,6 +132,7 @@
       <p>スタッフが内容を確認後、LINEにてご連絡いたします。確定のご連絡をもって予約完了となります。</p>
       <p>受付番号<br><span class="rid" id="rid"></span></p>
       <dl id="summary"></dl>
+      <div class="hint hidden" id="rentalCancel">10H貸切のキャンセル料：利用日の8日前まで無料／7〜4日前 30%／3日前〜前日 50%／当日・無断 100%。10H貸切は振替の対象外です。</div>
     </div>
     <div class="stack">
       <button id="again">続けて予約する</button>
@@ -139,7 +152,7 @@
   var GAS_URL = 'https://script.google.com/macros/s/AKfycbxrG4bXcbepDD6na9l1sMVoxGG6meliyeGSq7Mwc96RK616-TlGOiApehHrNW1nUHe6Bw/exec';
 
   // 設定シートが読めないときの初期値（設定シートの初期値と同じ）
-  var cfg = { slotMinutes: 30, personal: { maxPeople: 2, open: 540, close: 1440 }, band: { open: 540, close: 1440 } };
+  var cfg = { slotMinutes: 30, personal: { maxPeople: 2, open: 540, close: 1440 }, band: { open: 540, close: 1440 }, rental: { open: 540, close: 1440, hours: 10 } };
   var submissionId = newId();
   var sending = false;
 
@@ -162,13 +175,19 @@
     $('date').min = t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
   }
 
-  function rule() { return val('type') === 'band' ? cfg.band : cfg.personal; }
+  function isRental() { return val('type') === 'rental'; }
+  function rule() {
+    var t = val('type');
+    if (t === 'rental') return cfg.rental || { open: cfg.band.open, close: cfg.band.close, hours: 10 };
+    return t === 'band' ? cfg.band : cfg.personal;
+  }
+  function minHours() { return isRental() ? (rule().hours || 10) : 1; }
 
   // 開始時刻：営業時間内で、最低1時間使える時刻だけ
   function buildStart(keep) {
     var r = rule(), sel = $('start'), prev = keep || sel.value;
     sel.innerHTML = '<option value="">選んでください</option>';
-    for (var m = r.open; m + 60 <= r.close; m += cfg.slotMinutes) {
+    for (var m = r.open; m + minHours() * 60 <= r.close; m += cfg.slotMinutes) {
       var o = document.createElement('option'); o.value = fmt(m).replace(/^(\d):/, '0$1:'); o.textContent = fmt(m); sel.appendChild(o);
     }
     if (prev && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;
@@ -181,7 +200,7 @@
     sel.innerHTML = '';
     if (!s) { sel.innerHTML = '<option value="">先に開始時刻を選んでください</option>'; $('endtime').textContent = ''; return; }
     var st = Number(s.slice(0, 2)) * 60 + Number(s.slice(3, 5));
-    for (var h = 1; st + h * 60 <= r.close; h++) {
+    for (var h = minHours(); st + h * 60 <= r.close && (!isRental() || h === minHours()); h++) {
       var o = document.createElement('option'); o.value = h; o.textContent = h + '時間'; sel.appendChild(o);
     }
     if (prev && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;
@@ -196,10 +215,15 @@
   }
 
   function onType() {
-    var band = val('type') === 'band';
-    $('peopleField').classList.toggle('hidden', band);
-    $('studioField').classList.toggle('hidden', !band);
-    $('nameLabel').firstChild.nodeValue = band ? 'バンド名' : 'お名前';
+    var t = val('type'), band = t === 'band', rental = t === 'rental';
+    $('peopleField').classList.toggle('hidden', band || rental);
+    $('studioField').classList.toggle('hidden', !(band || rental));
+    $('studioAny').classList.toggle('hidden', rental);
+    $('studioAB').classList.toggle('hidden', !rental);
+    if ((rental && val('studio') === 'any') || (!rental && val('studio') === 'AB')) document.querySelectorAll('input[name="studio"]').forEach(function (el) { el.checked = false; });
+    $('purposeField').classList.toggle('hidden', !rental);
+    $('rentalHint').classList.toggle('hidden', !rental);
+    $('nameLabel').firstChild.nodeValue = band ? 'バンド名' : rental ? 'お名前・団体名' : 'お名前';
     buildStart();
     refresh();
   }
@@ -208,7 +232,8 @@
     var t = val('type');
     if (!t || !$('date').value || !$('start').value || !$('hours').value) return false;
     if (t === 'personal' && !val('people')) return false;
-    if (t === 'band' && !val('studio')) return false;
+    if ((t === 'band' || t === 'rental') && !val('studio')) return false;
+    if (t === 'rental' && !$('purpose').value.trim()) return false;
     if (!$('name').value.trim()) return false;
     return true;
   }
@@ -230,8 +255,9 @@
     var body = {
       kind: 'submit', idToken: liff.getIDToken(), submissionId: submissionId,
       type: t, date: $('date').value, start: $('start').value, hours: Number($('hours').value),
-      people: t === 'personal' ? Number(val('people')) : null, studio: t === 'band' ? val('studio') : null,
-      name: $('name').value.trim(), note: $('note').value.trim()
+      people: t === 'personal' ? Number(val('people')) : null, studio: t === 'band' || t === 'rental' ? val('studio') : null,
+      purpose: t === 'rental' ? $('purpose').value.trim() : '',
+      name: $('name').value.trim(), note: $('note').value.trim(), memberNo: $('memberNo').value.trim()
     };
     try {
       var r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
@@ -254,8 +280,10 @@
     var rows = [['種別', s.type], ['利用日', s.date], ['時間', s.start + '〜' + s.end + '（' + s.hours + '時間）']];
     if (s.people) rows.push(['人数', s.people + '名']);
     if (s.studio) rows.push(['希望スタジオ', s.studio]);
+    if (s.purpose) rows.push(['ご利用内容', s.purpose]);
     rows.push([s.type === 'バンド練習' ? 'バンド名' : 'お名前', s.name]);
     if (s.note) rows.push(['備考', s.note]);
+    $('rentalCancel').classList.toggle('hidden', s.type !== '10H貸切');
     $('summary').innerHTML = rows.map(function (r) { return '<dt>' + escapeHtml(r[0]) + '</dt><dd>' + escapeHtml(r[1]) + '</dd>'; }).join('');
     show('doneView');
   }
@@ -276,6 +304,18 @@
     } catch (e) { /* 初期値で続ける */ }
   }
 
+  // 覚えている会員番号をフォームに入れる（失敗しても入力はできる）
+  async function loadMember() {
+    try {
+      var r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ kind: 'me', idToken: liff.getIDToken() }) });
+      var j = await r.json();
+      if (j.ok && j.memberNo && !$('memberNo').value) {
+        $('memberNo').value = j.memberNo;
+        $('memberHint').textContent = '登録済みの会員番号です。違う場合は書き換えてください。';
+      }
+    } catch (e) { /* 空欄のまま */ }
+  }
+
   async function main() {
     try {
       await liff.init({ liffId: LIFF_ID });
@@ -283,12 +323,12 @@
       return fatal('フォームを開けませんでした。LINEアプリから開き直してください。');
     }
     if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
-    await loadConfig();
+    await Promise.all([loadConfig(), loadMember()]);
     setDateRange();
     document.querySelectorAll('input[name="type"]').forEach(function (el) { el.addEventListener('change', onType); });
     $('start').addEventListener('change', function () { buildHours(); refresh(); });
     $('hours').addEventListener('change', function () { showEnd(); refresh(); });
-    ['date', 'name', 'note'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); });
+    ['date', 'name', 'note', 'purpose'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); });
     document.querySelectorAll('input[name="people"], input[name="studio"]').forEach(function (el) { el.addEventListener('change', refresh); });
     $('submit').addEventListener('click', submit);
     $('again').addEventListener('click', again);
