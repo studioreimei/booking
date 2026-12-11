@@ -112,6 +112,11 @@
         <div class="hint" id="memberHint">一度入力すると、次からは自動で入ります。</div>
       </div>
       <div class="field">
+        <label class="f" for="gear">レンタル機材</label>
+        <input type="text" id="gear" maxlength="200" placeholder="例：マイク2本・キーボード">
+        <div class="hint">レンタル機材をご使用の場合はご記入ください。</div>
+      </div>
+      <div class="field">
         <label class="f" for="note">備考</label>
         <textarea id="note" maxlength="500" placeholder="ご質問・ご要望がございましたらご記入ください。"></textarea>
       </div>
@@ -251,7 +256,7 @@
       kind: 'submit', idToken: liff.getIDToken(), submissionId: submissionId,
       type: t, date: $('date').value, start: $('start').value, hours: Number($('hours').value),
       people: t === 'personal' ? Number(val('people')) : null, studio: t === 'band' || t === 'rental' ? val('studio') : null,
-      name: $('name').value.trim(), note: $('note').value.trim(), memberNo: $('memberNo').value.trim()
+      name: $('name').value.trim(), gear: $('gear').value.trim(), note: $('note').value.trim(), memberNo: $('memberNo').value.trim()
     };
     try {
       var r = await fetch(GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
@@ -276,6 +281,7 @@
     if (s.studio) rows.push(['希望スタジオ', s.studio]);
     if (s.purpose) rows.push(['ご利用内容', s.purpose]);
     rows.push([s.type === 'バンド練習' ? 'バンド名' : 'お名前', s.name]);
+    if (s.gear) rows.push(['レンタル機材', s.gear]);
     if (s.note) rows.push(['備考', s.note]);
     $('rentalCancel').classList.toggle('hidden', s.type !== '10H貸切');
     $('summary').innerHTML = rows.map(function (r) { return '<dt>' + escapeHtml(r[0]) + '</dt><dd>' + escapeHtml(r[1]) + '</dd>'; }).join('');
@@ -286,7 +292,7 @@
   // 利用日・備考は空に戻し、submission_id は新しくする
   function again() {
     submissionId = newId();
-    $('date').value = ''; $('note').value = '';
+    $('date').value = ''; $('note').value = ''; $('gear').value = '';
     showErrors([]); refresh(); show('formView');
   }
 
