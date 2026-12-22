@@ -70,7 +70,7 @@
       <div class="field">
         <label class="f" for="date">利用日<span class="req">必須</span></label>
         <input type="date" id="date">
-        <div class="hint">前日の24:00までフォームで受け付けています。当日のご予約はLINEチャットでご相談ください。</div>
+        <div class="hint" id="dateHint">前日の24:00までフォームで受け付けています。当日のご予約はLINEチャットでご相談ください。</div>
       </div>
       <div class="field">
         <label class="f" for="start">開始時刻<span class="req">必須</span></label>
@@ -170,11 +170,14 @@
   }
   function fatal(msg) { $('fatalMsg').textContent = msg; show('fatal'); }
 
-  // 利用日：明日以降（当日はフォーム受付なし）
+  // 日本時間の今日（YYYY-MM-DD）と、0:00からの分
+  function jstNow() { var n = new Date(Date.now() + 9 * 3600 * 1000); return { date: n.getUTCFullYear() + '-' + pad(n.getUTCMonth() + 1) + '-' + pad(n.getUTCDate()), min: n.getUTCHours() * 60 + n.getUTCMinutes(), y: n.getUTCFullYear(), m: n.getUTCMonth(), d: n.getUTCDate() }; }
+  // 利用日：締切なし（cfg.sameDay）なら今日から、そうでなければ明日から
   function setDateRange() {
-    var now = new Date(Date.now() + 9 * 3600 * 1000); // 日本時間
-    var t = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+    var n = jstNow();
+    var t = new Date(Date.UTC(n.y, n.m, n.d + (cfg.sameDay ? 0 : 1)));
     $('date').min = t.getUTCFullYear() + '-' + pad(t.getUTCMonth() + 1) + '-' + pad(t.getUTCDate());
+    $('dateHint').classList.toggle('hidden', !!cfg.sameDay);
   }
 
   function isRental() { return val('type') === 'rental'; }
@@ -189,7 +192,9 @@
   function buildStart(keep) {
     var r = rule(), sel = $('start'), prev = keep || sel.value;
     sel.innerHTML = '<option value="">選んでください</option>';
+    var n = jstNow(), today = cfg.sameDay && $('date').value === n.date;
     for (var m = r.open; m + minHours() * 60 <= r.close; m += cfg.slotMinutes) {
+      if (today && m <= n.min) continue; // 今日は、過ぎた開始時刻を出さない
       var o = document.createElement('option'); o.value = fmt(m).replace(/^(\d):/, '0$1:'); o.textContent = fmt(m); sel.appendChild(o);
     }
     if (prev && sel.querySelector('option[value="' + prev + '"]')) sel.value = prev;
@@ -351,6 +356,7 @@
     document.querySelectorAll('input[name="type"]').forEach(function (el) { el.addEventListener('change', onType); });
     $('start').addEventListener('change', function () { buildHours(); refresh(); });
     $('hours').addEventListener('change', function () { showEnd(); refresh(); });
+    $('date').addEventListener('change', function () { buildStart(); refresh(); });
     ['date', 'name', 'note'].forEach(function (id) { $(id).addEventListener('input', refresh); $(id).addEventListener('change', refresh); });
     document.querySelectorAll('input[name="people"], input[name="studio"]').forEach(function (el) { el.addEventListener('change', refresh); });
     $('submit').addEventListener('click', submit);
